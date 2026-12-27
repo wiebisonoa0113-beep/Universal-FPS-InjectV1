@@ -1,0 +1,3 @@
+# Satu nama paket per baris, atau tulis * di satu baris untuk semua game/app user
+com.kurogame.gplay.punishing.grayraven.en
+com.mobile.legends

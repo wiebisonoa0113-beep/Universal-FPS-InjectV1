@@ -1,0 +1,58 @@
+name: Build Universal FPS Inject v1.0
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify or fetch zygisk.hpp
+        run: |
+          if [ ! -f jni/zygisk.hpp ]; then
+            echo "jni/zygisk.hpp not found, fetching Zygisk API v4 header..."
+            curl -fsSL "https://raw.githubusercontent.com/topjohnwu/zygisk-module-sample/master/module/jni/zygisk.hpp" -o jni/zygisk.hpp
+          fi
+          test -s jni/zygisk.hpp
+
+      - name: Install Android NDK r26d
+        run: |
+          if [ -d "${ANDROID_HOME:-}/ndk/26.3.11579264" ]; then
+            NDK_DIR="$ANDROID_HOME/ndk/26.3.11579264"
+          else
+            curl -fSL "https://dl.google.com/android/repository/android-ndk-r26d-linux.zip" -o /tmp/ndk.zip
+            unzip -oq /tmp/ndk.zip -d "$HOME"
+            rm -f /tmp/ndk.zip
+            NDK_DIR="$HOME/android-ndk-r26d"
+          fi
+          echo "NDK_DIR=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Compile Zygisk Native Libraries (arm64-v8a & armeabi-v7a)
+        run: |
+          "$NDK_DIR/ndk-build" -j$(nproc) \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=jni/Android.mk \
+            NDK_APPLICATION_MK=jni/Application.mk
+
+          STRIP="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          mkdir -p module/zygisk
+          cp libs/arm64-v8a/libuniversalfps.so module/zygisk/arm64-v8a.so
+          cp libs/armeabi-v7a/libuniversalfps.so module/zygisk/armeabi-v7a.so
+          "$STRIP" --strip-unneeded module/zygisk/arm64-v8a.so
+          "$STRIP" --strip-unneeded module/zygisk/armeabi-v7a.so
+
+      - name: Package Flashable Module ZIP
+        run: |
+          cd module
+          zip -r9 ../universal-fps-inject-v1.0-hakuba.zip . -x "*.gitkeep"
+
+      - name: Upload Module Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-fps-inject-v1.0-hakuba
+          path: universal-fps-inject-v1.0-hakuba.zip

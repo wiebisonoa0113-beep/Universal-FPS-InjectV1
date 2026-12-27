@@ -1,0 +1,6 @@
+id=universal_fps_inject
+name=Universal FPS Inject
+version=v1.0
+versionCode=100
+author=hakuba
+description=Standalone Zygisk module to unlock game frame rate caps via EGL/ANativeWindow PLT hooks and optional Build spoofing.
